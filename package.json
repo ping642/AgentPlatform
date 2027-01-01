@@ -1,0 +1,14 @@
+{
+  "name": "agent-platform-ios",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Agent Platform iPhone shell (Capacitor)",
+  "scripts": {
+    "sync": "cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/cli": "^6.2.4",
+    "@capacitor/core": "^6.2.4",
+    "@capacitor/ios": "^6.2.4"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "appId": "com.wy.agentplatform",
+  "appName": "Agent Platform",
+  "webDir": "dist",
+  "backgroundColor": "#f4f7fb",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": true
+  }
+}
