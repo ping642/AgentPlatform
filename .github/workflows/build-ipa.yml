@@ -3,6 +3,7 @@ name: Build iOS ipa
 on:
   push:
     branches: [ main, master ]
+    tags: [ 'v*' ]
   workflow_dispatch:
 
 jobs:
