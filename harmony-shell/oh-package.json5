@@ -1,4 +1,5 @@
 {
+  "modelVersion": "6.0.0",
   "name": "agentplatform",
   "version": "1.0.4",
   "description": "Agent Platform HarmonyOS NEXT shell",

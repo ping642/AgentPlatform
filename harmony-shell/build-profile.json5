@@ -4,10 +4,10 @@
     "products": [
       {
         "name": "default",
-        "buildOption": {},
-        "targets": [
-          { "name": "default" }
-        ]
+        "compatibleSdkVersion": "26.0.1",
+        "runtimeOS": "HarmonyOS",
+        "arkTSVersion": "1.1",
+        "buildOption": {}
       }
     ],
     "buildModeSet": [

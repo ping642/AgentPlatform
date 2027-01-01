@@ -12,7 +12,7 @@ struct Index {
         .domStorageAccess(true)
         .fileAccess(true)
         .databaseAccess(true)
-        .mixedMode(MixedContentMode.AlwaysAllow)
+        .mixedMode(MixedMode.All)
         .onlineImageAccess(true)
         .zoomAccess(false)
         .width('100%')

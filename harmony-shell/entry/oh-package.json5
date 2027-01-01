@@ -1,0 +1,9 @@
+{
+  "name": "entry",
+  "version": "1.0.4",
+  "description": "Agent Platform HarmonyOS entry module",
+  "main": "",
+  "author": "wy",
+  "license": "MIT",
+  "dependencies": {}
+}
