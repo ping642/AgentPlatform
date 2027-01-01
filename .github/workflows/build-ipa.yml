@@ -41,9 +41,14 @@ jobs:
 
       - name: Package ipa (Payload)
         run: |
-          mkdir -p ../../build/Payload
-          cp -R ../../build/App.xcarchive/Products/Applications/App.app ../../build/Payload/
-          cd ../../build
+          mkdir -p build/Payload
+          echo "--- archive contents:"
+          find build/App.xcarchive/Products -maxdepth 4 | head -20
+          APP_PATH=$(find build/App.xcarchive/Products -type d -name "*.app" | head -1)
+          echo "APP_PATH=$APP_PATH"
+          if [ -z "$APP_PATH" ]; then echo "no .app found in archive"; exit 1; fi
+          cp -R "$APP_PATH" build/Payload/
+          cd build
           zip -qry AgentPlatform-iphoneos.ipa Payload
           ls -la AgentPlatform-iphoneos.ipa
 
