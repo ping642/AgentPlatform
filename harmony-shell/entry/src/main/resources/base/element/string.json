@@ -1,0 +1,7 @@
+{
+  "string": [
+    { "name": "app_name", "value": "Agent Platform" },
+    { "name": "module_desc", "value": "Agent Platform 移动端主模块" },
+    { "name": "ability_desc", "value": "Agent Platform WebView 入口" }
+  ]
+}

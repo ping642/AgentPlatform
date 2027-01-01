@@ -1,0 +1,9 @@
+{
+  "name": "agentplatform",
+  "version": "1.0.4",
+  "description": "Agent Platform HarmonyOS NEXT shell",
+  "main": "",
+  "author": "wy",
+  "license": "MIT",
+  "dependencies": {}
+}

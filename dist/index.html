@@ -445,7 +445,7 @@ textarea.input{resize:none;line-height:1.5}
 'use strict';
 var $ = function (id) { return document.getElementById(id); };
 var params = new URLSearchParams(location.search);
-var isShell = location.protocol === 'capacitor:' || location.protocol === 'file:';
+var isShell = location.protocol === 'capacitor:' || location.protocol === 'file:' || location.protocol === 'resource:' || /AgentPlatform(Ios|Android|Harmony)/i.test(navigator.userAgent);
 var S = {
   base: isShell ? (localStorage.getItem('ap_base') || '') : location.origin,
   token: localStorage.getItem('ap_token') || '',
