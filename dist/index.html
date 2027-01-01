@@ -19,7 +19,7 @@ html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--text);
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer}
 .hidden{display:none!important}
-#app{min-height:100%;display:flex;flex-direction:column}
+#app{height:100vh;height:100dvh;display:flex;flex-direction:column}
 .page{flex:1;display:flex;flex-direction:column;min-height:0}
 
 /* 通用组件 */
@@ -113,6 +113,13 @@ textarea.input{resize:none;line-height:1.5}
 .composer button:disabled{opacity:.45}
 .chat-alert{flex:none;margin:0 10px 6px;padding:8px 10px;border-radius:9px;background:var(--red-soft);color:var(--red);font-size:12.5px;display:none}
 .chat-alert.show{display:block}
+.mode-row{flex:none;display:flex;gap:8px;align-items:center;padding:7px 12px 3px;background:#fff}
+.mode-row .mlabel{font-size:11.5px;color:var(--muted)}
+.mode-chip{border:1px solid var(--line);background:#f7f9fd;color:var(--muted);border-radius:999px;padding:5px 13px;font-size:12.5px;font-weight:600}
+.mode-chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+#remoteStage:fullscreen{background:#000}
+#remoteStage:fullscreen #screenImg{max-width:100vw;max-height:100vh}
+#pipVideo{position:fixed;left:-9999px;top:0;width:4px;height:4px;opacity:0}
 
 /* 底部弹层与对话框 */
 .sheet-mask{position:fixed;inset:0;background:rgba(15,27,51,.42);z-index:1000;display:none;align-items:flex-end}
@@ -243,7 +250,7 @@ textarea.input{resize:none;line-height:1.5}
       <div class="tab-pane on" id="tab-chat">
         <div class="chat-head">
           <button class="sess" id="sessPickerBtn"><b id="curSessTitle">新会话</b><span id="curModelLabel">加载模型配置…</span></button>
-          <button class="btn sm" id="newChatBtn">新对话</button>
+          <button class="btn sm primary" id="newChatBtn">＋ 新对话</button>
           <button class="btn sm" id="sessSheetBtn">会话</button>
         </div>
         <div class="chat-scroll" id="chatScroll">
@@ -260,6 +267,12 @@ textarea.input{resize:none;line-height:1.5}
           <div id="chatList"></div>
         </div>
         <div class="chat-alert" id="chatAlert"></div>
+        <div class="mode-row" id="chatModeRow">
+          <span class="mlabel">模式</span>
+          <button class="mode-chip on" data-mode="agent">Agent 自主执行</button>
+          <button class="mode-chip" data-mode="ask">Ask 仅回答</button>
+          <button class="mode-chip" data-mode="plan">Plan 规划</button>
+        </div>
         <div class="composer">
           <textarea id="chatInput" rows="1" placeholder="给电脑发任务，可调用工具执行…"></textarea>
           <button id="chatSendBtn" disabled>发送</button>
@@ -271,6 +284,8 @@ textarea.input{resize:none;line-height:1.5}
         <div class="remote-bar">
           <button class="btn sm" id="remoteLiveBtn">实时画面：开</button>
           <button class="btn sm" id="remoteQualityBtn">画质：流畅</button>
+          <button class="btn sm" id="remoteFullBtn">全屏</button>
+          <button class="btn sm" id="remotePipBtn">画中画</button>
           <button class="btn sm" id="remoteLockBtn">锁定电脑</button>
           <span class="small muted" id="remoteInfo"></span>
         </div>
@@ -444,7 +459,7 @@ var S = {
   kbDocs: [], memories: [], automations: [], mcp: [], logs: [],
   autoEditingId: '',
   pendingConfirm: null, scanCallback: null, scanStream: null, scanTimer: null,
-  remoteTimer: null, remoteLive: true, remoteBusy: false, remoteQuality: 50, remoteLastPoint: { x: 0.5, y: 0.5 },
+  remoteTimer: null, remoteLive: true, remoteBusy: false, remoteQuality: 50, remoteLastPoint: { x: 0.5, y: 0.5 }, remoteFast: false, chatMode: 'agent',
   polling: null, lastAlertAt: 0
 };
 
@@ -821,9 +836,15 @@ function handleSseBlock(block, ctx) {
     openConfirmDialog(data);
   } else if (evt === 'done') {
     ctx.done = true;
-    if (data.usage && S.settings.showUsage) {
-      var u = data.usage; var s = (u.total_tokens != null) ? (' · tokens ' + u.total_tokens) : '';
-      ctx.usageEl.textContent = '共 ' + (data.rounds || 1) + ' 轮' + s;
+    if (S.settings.showUsage !== false && (data.usage || data.context)) {
+      var u = data.usage || {}; var bits = [];
+      if (u.prompt_tokens != null) bits.push('入 ' + u.prompt_tokens);
+      if (u.completion_tokens != null) bits.push('出 ' + u.completion_tokens);
+      if (u.total_tokens != null) bits.push('共 ' + u.total_tokens);
+      var s = '共 ' + (data.rounds || 1) + ' 轮';
+      if (bits.length) s += ' · tokens ' + bits.join(' / ');
+      if (data.context) s += ' · 上下文 ' + data.context.used + '/' + data.context.window + '（剩余 ' + data.context.remaining + (data.context.estimated ? '，估算' : '') + '）';
+      ctx.usageEl.textContent = s;
     }
   } else if (evt === 'cancelled') {
     ctx.cancelled = true;
@@ -875,7 +896,7 @@ async function sendChat() {
     var headers = authHeaders({ 'Content-Type': 'application/json' });
     var resp = await fetch(baseUrl() + '/api/chat', {
       method: 'POST', headers: headers, signal: ctrl.signal,
-      body: JSON.stringify({ message: text, sessionId: S.currentSessionId || undefined, profileId: S.activeProfileId || undefined, source: 'mobile' })
+      body: JSON.stringify({ message: text, sessionId: S.currentSessionId || undefined, profileId: S.activeProfileId || undefined, source: 'mobile', mode: S.chatMode || 'agent' })
     });
     if (resp.status === 401) { onUnauthorized(); return; }
     if (resp.status === 423) { showUnlockView(); return; }
@@ -946,21 +967,53 @@ async function loadRemoteInfo() {
 }
 function startRemoteLoop() {
   if (S.remoteTimer) return;
-  S.remoteTimer = setInterval(function () {
-    if (!S.remoteLive || S.tab !== 'remote' || document.visibilityState !== 'visible' || S.remoteBusy) return;
-    if (!S.token || S.view !== 'main') return;
+  function schedule(ms) { if (!S.remoteTimer) S.remoteTimer = setTimeout(tick, ms); }
+  function tick() {
+    S.remoteTimer = null;
+    if (!S.remoteLive || S.tab !== 'remote' || document.visibilityState !== 'visible' || S.view !== 'main' || !S.token) { schedule(300); return; }
+    if (S.remoteBusy) { schedule(60); return; }
     S.remoteBusy = true;
+    var fast = S.remoteFast;
+    var w = fast ? 480 : 780, q = fast ? Math.min(35, S.remoteQuality) : S.remoteQuality;
     var img = new Image();
     img.onload = function () {
       $('screenImg').src = img.src;
       S.remoteBusy = false;
+      drawPipFrame();
       $('remoteStatus').textContent = '实时画面 · ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      schedule(fast ? 60 : (S.remoteQuality > 50 ? 220 : 120));
     };
-    img.onerror = function () { S.remoteBusy = false; $('remoteStatus').textContent = '截图失败，重试中…'; };
-    img.src = baseUrl() + '/api/remote/screen?maxWidth=780&quality=' + S.remoteQuality + '&token=' + encodeURIComponent(S.token) + '&t=' + Date.now();
-  }, 700);
+    img.onerror = function () { S.remoteBusy = false; $('remoteStatus').textContent = '截图失败，重试中…'; schedule(400); };
+    img.src = baseUrl() + '/api/remote/screen?maxWidth=' + w + '&quality=' + q + '&token=' + encodeURIComponent(S.token) + '&t=' + Date.now();
+  }
+  schedule(0);
 }
-function stopRemoteLoop() { if (S.remoteTimer) { clearInterval(S.remoteTimer); S.remoteTimer = null; } }
+function stopRemoteLoop() { if (S.remoteTimer) { clearTimeout(S.remoteTimer); S.remoteTimer = null; } }
+function drawPipFrame() {
+  try {
+    var c = $('pipCanvas'); if (!c) return;
+    var src = $('screenImg');
+    if (!src.naturalWidth) return;
+    if (c.width !== src.naturalWidth || c.height !== src.naturalHeight) { c.width = src.naturalWidth; c.height = src.naturalHeight; }
+    c.getContext('2d').drawImage(src, 0, 0);
+  } catch (e) { }
+}
+function togglePip() {
+  try {
+    if (document.pictureInPictureElement) { document.exitPictureInPicture(); return; }
+    if (!$('pipVideo')) {
+      var c = document.createElement('canvas'); c.id = 'pipCanvas'; c.style.display = 'none';
+      document.body.appendChild(c);
+      var v = document.createElement('video'); v.id = 'pipVideo'; v.muted = true; v.playsInline = true; v.autoplay = true;
+      v.srcObject = c.captureStream(15); v.play();
+      document.body.appendChild(v);
+    }
+    drawPipFrame();
+    var video = $('pipVideo');
+    if (video.requestPictureInPicture) video.requestPictureInPicture().catch(function (e) { toast('画中画失败：' + e.message, true); });
+    else toast('当前环境不支持画中画（可改用全屏）', true);
+  } catch (e) { toast('画中画不可用：' + e.message, true); }
+}
 async function remoteMouse(action, nx, ny, delta) {
   try { await api('/api/remote/mouse', 'POST', { action: action, x: nx, y: ny, delta: delta || 0 }); } catch (e) { $('remoteStatus').textContent = e.message; }
 }
@@ -977,6 +1030,7 @@ function bindRemoteGestures() {
     e.preventDefault();
     var p = relPoint(e); st.startX = p.x; st.startY = p.y; st.t0 = Date.now(); st.moved = false; st.dragging = false; st.longFired = false;
     S.remoteLastPoint = p;
+    S.remoteFast = true;
     st.longTimer = setTimeout(function () { if (!st.moved) { st.longFired = true; remoteMouse('rightclick', st.startX, st.startY); } }, 520);
     remoteMouse('move', p.x, p.y);
   }, { passive: false });
@@ -992,6 +1046,7 @@ function bindRemoteGestures() {
   stage.addEventListener('touchend', function (e) {
     e.preventDefault();
     clearTimeout(st.longTimer);
+    S.remoteFast = false;
     if (st.longFired) return;
     if (st.dragging) { remoteMouse('up', S.remoteLastPoint.x, S.remoteLastPoint.y); return; }
     if (!st.moved) {
@@ -1242,6 +1297,13 @@ function setupStaticEvents() {
 
   // 对话
   $('newChatBtn').onclick = newChat;
+  document.querySelectorAll('#chatModeRow .mode-chip').forEach(function (b) {
+    b.onclick = function () {
+      S.chatMode = b.dataset.mode;
+      document.querySelectorAll('#chatModeRow .mode-chip').forEach(function (x) { x.classList.toggle('on', x === b); });
+      $('chatInput').placeholder = { agent: '给电脑发任务，自主调用工具执行…', ask: '仅回答模式：直接提问，不调用工具…', plan: '规划模式：先给执行计划，只读工具查证…' }[S.chatMode] || '';
+    };
+  });
   $('chatSendBtn').onclick = sendChat;
   $('chatInput').addEventListener('input', updateComposer);
   $('chatInput').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!S.streaming) sendChat(); } });
@@ -1273,6 +1335,14 @@ function setupStaticEvents() {
   bindRemoteGestures();
   $('remoteLiveBtn').onclick = function () { S.remoteLive = !S.remoteLive; $('remoteLiveBtn').textContent = '实时画面：' + (S.remoteLive ? '开' : '关'); if (S.remoteLive) startRemoteLoop(); };
   $('remoteQualityBtn').onclick = function () { S.remoteQuality = S.remoteQuality === 50 ? 82 : 50; $('remoteQualityBtn').textContent = '画质：' + (S.remoteQuality === 50 ? '流畅' : '清晰'); };
+  $('remoteFullBtn').onclick = function () {
+    var el = $('remoteStage');
+    if (document.fullscreenElement) { document.exitFullscreen(); return; }
+    if (el.requestFullscreen) el.requestFullscreen().catch(function (e) { toast('无法进入全屏：' + (e.message || e), true); });
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    else toast('当前环境不支持全屏', true);
+  };
+  $('remotePipBtn').onclick = togglePip;
   $('remoteLockBtn').onclick = async function () { if (!confirm('锁定电脑？锁定后需要再次扫码解锁才能继续远控。')) return; try { await api('/api/pair/lock', 'POST'); stopRemoteLoop(); S.pairCode = ''; showView('unlock'); } catch (e) { toast(e.message, true); } };
   $('rtRight').onclick = function () { remoteMouse('rightclick', S.remoteLastPoint.x, S.remoteLastPoint.y); };
   $('rtWheelUp').onclick = function () { remoteMouse('wheel', S.remoteLastPoint.x, S.remoteLastPoint.y, 360); };
