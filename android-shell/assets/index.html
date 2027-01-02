@@ -79,6 +79,18 @@ textarea.input{resize:none;line-height:1.5}
 .tabbar button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tabbar button.on{color:var(--blue)}
 
+/* 文件传输 */
+.file-item{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.file-item:active{background:#f0f4fb}
+.file-item:last-child{border-bottom:0}
+.file-item svg{width:18px;height:18px;flex:none;stroke:var(--muted);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.file-item.dir svg{stroke:var(--blue)}
+.file-item .fi-main{flex:1;min-width:0}
+.file-item .fi-name{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-item .fi-meta{font-size:11px;color:var(--muted)}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px;font-size:12px;color:var(--blue);margin-bottom:8px}
+.crumbs span{cursor:pointer}
+
 /* 对话 */
 .chat-head{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px;background:#fff;border-bottom:1px solid var(--line)}
 .chat-head .sess{flex:1;min-width:0;text-align:left;border:0;background:transparent;padding:2px 0}
@@ -353,13 +365,41 @@ textarea.input{resize:none;line-height:1.5}
         </div>
       </div>
 
+      <!-- 文件传输与剪贴板 -->
+      <div class="tab-pane" id="tab-files">
+        <div class="scroll" id="filesScroll">
+          <div class="card">
+            <h3>剪贴板互通</h3>
+            <textarea class="input" id="clipText" rows="4" placeholder="在这里粘贴或编辑文本，与电脑剪贴板互传"></textarea>
+            <div class="row" style="margin-top:8px">
+              <button class="btn primary sm" id="clipSendBtn">发送到电脑</button>
+              <button class="btn sm" id="clipGetBtn">读取电脑剪贴板</button>
+            </div>
+            <div class="err-text" id="clipResult"></div>
+          </div>
+
+          <div class="card">
+            <div class="row between" style="margin-bottom:6px"><h3 style="margin:0">电脑文件</h3><button class="btn sm" id="filesUpBtn">上传到此目录</button></div>
+            <input type="file" id="filesUpInput" class="hidden">
+            <div class="row" style="gap:6px;margin-bottom:8px" id="fileShortcuts">
+              <button class="btn sm" data-quick="home">主目录</button>
+              <button class="btn sm" data-quick="desktop">桌面</button>
+              <button class="btn sm" data-quick="downloads">下载</button>
+              <button class="btn sm" data-quick="documents">文档</button>
+            </div>
+            <div class="small muted" id="filePath" style="word-break:break-all;margin-bottom:6px">-</div>
+            <div id="fileList"></div>
+          </div>
+        </div>
+      </div>
+
       <!-- 我的/设置 -->
       <div class="tab-pane" id="tab-me">
         <div class="scroll" id="meScroll">
           <div class="card">
             <div class="row between"><div><b id="meUser">-</b><div class="small muted" id="meServer">-</div></div><button class="btn sm danger" id="logoutBtn">退出登录</button></div>
             <div class="kv" style="margin-top:8px"><span>电脑</span><span id="mePc">-</span></div>
-            <div class="kv"><span>版本</span><span id="meVersion">3.0.0</span></div>
+            <div class="kv"><span>版本</span><span id="meVersion">3.2.0</span></div>
           </div>
 
           <div class="card">
@@ -405,6 +445,7 @@ textarea.input{resize:none;line-height:1.5}
     <nav class="tabbar" id="tabbar">
       <button data-tab="chat" class="on"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a9 9 0 0 1 9-9 8 8 0 0 1 9 9z"/></svg>对话</button>
       <button data-tab="remote"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>远控</button>
+      <button data-tab="files"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>传输</button>
       <button data-tab="auto"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>自动化</button>
       <button data-tab="kb"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h5v18H6a2 2 0 0 1-2-2zM20 5a2 2 0 0 0-2-2h-5v18h5a2 2 0 0 0 2-2z"/></svg>知识</button>
       <button data-tab="me"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>我的</button>
@@ -460,6 +501,7 @@ var S = {
   autoEditingId: '',
   pendingConfirm: null, scanCallback: null, scanStream: null, scanTimer: null,
   remoteTimer: null, remoteLive: true, remoteBusy: false, remoteQuality: 50, remoteLastPoint: { x: 0.5, y: 0.5 }, remoteFast: false, chatMode: 'agent',
+  filesPath: '', filesInfo: null, filesQuick: { home: '', desktop: '', downloads: '', documents: '' },
   polling: null, lastAlertAt: 0
 };
 
@@ -1156,6 +1198,92 @@ function readFileBase64(file) {
     reader.readAsDataURL(file);
   });
 }
+
+/* ================= 文件传输与剪贴板 ================= */
+function fmtSize(n) {
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+  if (n < 1073741824) return (n / 1048576).toFixed(1) + ' MB';
+  return (n / 1073741824).toFixed(2) + ' GB';
+}
+async function loadFiles(path) {
+  if (typeof path === 'string') S.filesPath = path;
+  var box = $('fileList');
+  box.innerHTML = '<div class="small muted" style="padding:8px 0">加载中...</div>';
+  try {
+    var q = S.filesPath ? ('?path=' + encodeURIComponent(S.filesPath)) : '';
+    var data = await api('/api/files/list' + q);
+    S.filesInfo = data;
+    if (data.file) { toast('这是一个文件，请在浏览器中下载'); return; }
+    if (!data.path) S.filesPath = data.home || '';
+    S.filesQuick = { home: data.home || '', desktop: data.desktop || '', downloads: data.downloads || '', documents: data.documents || '' };
+    renderFiles(data);
+  } catch (e) {
+    box.innerHTML = '<div class="small muted" style="padding:8px 0">' + esc(e.message) + '</div>';
+  }
+}
+function renderFiles(data) {
+  var box = $('fileList');
+  var cur = data.path || '';
+  // 面包屑（渲染进 #filePath 容器）
+  var sep = cur.indexOf('\\') >= 0 ? '\\' : '/';
+  var parts = cur.split(sep).filter(function (p) { return p.length > 0; });
+  var crumbs = '<span data-crumb="">根</span>';
+  var acc = '';
+  for (var i = 0; i < parts.length; i++) {
+    acc = acc ? acc + sep + parts[i] : (cur.startsWith('/') ? '/' + parts[i] : parts[i]);
+    if (acc.endsWith(':')) acc += sep;
+    crumbs += ' / <span data-crumb="' + esc(acc) + '">' + esc(parts[i]) + '</span>';
+  }
+  $('filePath').innerHTML = crumbs;
+  var items = (data.items || []).map(function (it) {
+    var icon = it.dir
+      ? '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>'
+      : '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/></svg>';
+    var meta = it.dir ? '文件夹' : fmtSize(it.size || 0);
+    return '<div class="file-item' + (it.dir ? ' dir' : '') + '" data-fpath="' + esc(it.path) + '" data-fdir="' + (it.dir ? '1' : '') + '">' + icon +
+      '<div class="fi-main"><div class="fi-name">' + esc(it.name) + '</div><div class="fi-meta">' + meta + '</div></div></div>';
+  }).join('');
+  box.innerHTML = (items || '<div class="small muted" style="padding:8px 0">空目录</div>');
+}
+async function downloadPcFile(path, name) {
+  if (isShell) {
+    // 壳内交给系统下载器（Android DownloadListener / 系统下载）
+    var url = baseUrl() + '/api/files/download?path=' + encodeURIComponent(path) + '&token=' + encodeURIComponent(S.token);
+    var a = document.createElement('a');
+    a.href = url; a.download = name; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+    toast('已交给系统下载 ' + name);
+    return;
+  }
+  toast('开始下载 ' + name);
+  try {
+    var resp = await fetch(baseUrl() + '/api/files/download?path=' + encodeURIComponent(path), authHeaders());
+    if (!resp.ok) { var d = {}; try { d = await resp.json(); } catch (e) {} throw new Error(d.error || 'HTTP ' + resp.status); }
+    var blob = await resp.blob();
+    var url2 = URL.createObjectURL(blob);
+    var a2 = document.createElement('a');
+    a2.href = url2; a2.download = name; a2.rel = 'noopener';
+    document.body.appendChild(a2); a2.click(); a2.remove();
+    setTimeout(function () { URL.revokeObjectURL(url2); }, 20000);
+    toast('已开始保存 ' + name);
+  } catch (e) { toast('下载失败：' + e.message, true); }
+}
+async function uploadPcFile(file) {
+  var dir = S.filesInfo && S.filesInfo.path ? S.filesInfo.path : '';
+  if (!dir) { toast('请先进入一个目录', true); return; }
+  toast('正在上传 ' + file.name + '（' + fmtSize(file.size) + '）');
+  try {
+    var resp = await fetch(baseUrl() + '/api/files/upload?dir=' + encodeURIComponent(dir) + '&name=' + encodeURIComponent(file.name), {
+      method: 'POST', headers: authHeaders(), body: file
+    });
+    var data = {};
+    try { data = await resp.json(); } catch (e) {}
+    if (!resp.ok) throw new Error(data.error || 'HTTP ' + resp.status);
+    toast('上传完成：' + data.path);
+    loadFiles('');
+  } catch (e) { toast('上传失败：' + e.message, true); }
+}
 async function uploadKbFile(file) {
   $('kbResult').textContent = '正在上传解析 ' + file.name + ' …';
   try {
@@ -1242,12 +1370,13 @@ function switchTab(name) {
   S.tab = name;
   document.querySelectorAll('.tab-pane').forEach(function (el) { el.classList.toggle('on', el.id === 'tab-' + name); });
   document.querySelectorAll('#tabbar button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === name); });
-  var titles = { chat: '对话', remote: '远控电脑', auto: '自动化', kb: '知识与记忆', me: '我的' };
+  var titles = { chat: '对话', remote: '远控电脑', files: '文件与剪贴板', auto: '自动化', kb: '知识与记忆', me: '我的' };
   $('topTitle').firstChild.nodeValue = titles[name] || '对话';
   if (name === 'remote') { loadRemoteInfo(); startRemoteLoop(); } else { stopRemoteLoop(); }
   if (name === 'chat') { loadSessions(); startPolling(); }
   if (name === 'auto') loadAutomations();
   if (name === 'kb') loadKb();
+  if (name === 'files' && S.token) loadFiles('');
   if (name === 'me') { loadConfig(); loadServerInfo(); loadMcp(); loadLogs(); }
 }
 function startPolling() {
@@ -1380,6 +1509,42 @@ function setupStaticEvents() {
   $('kbSegDocs').onclick = function () { setKbTab('docs'); };
   $('kbSegMem').onclick = function () { setKbTab('mem'); };
   $('kbFile').addEventListener('change', function () { if (this.files && this.files[0]) uploadKbFile(this.files[0]); });
+
+  // 文件传输与剪贴板
+  $('clipSendBtn').onclick = async function () {
+    var text = $('clipText').value; if (!text) { toast('文本为空', true); return; }
+    $('clipResult').textContent = '';
+    try { var r = await api('/api/clipboard', 'POST', { text: text }); toast('已写入电脑剪贴板（' + r.length + ' 字符）'); }
+    catch (e) { $('clipResult').textContent = e.message; }
+  };
+  $('clipGetBtn').onclick = async function () {
+    $('clipResult').textContent = '';
+    try {
+      var r = await api('/api/clipboard');
+      $('clipText').value = r.text || '';
+      toast('已读取电脑剪贴板（' + (r.length || 0) + ' 字符）');
+    } catch (e) { $('clipResult').textContent = e.message; }
+  };
+  $('fileShortcuts').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-quick]'); if (!b) return;
+    var target = S.filesQuick[b.dataset.quick];
+    loadFiles(target || '');
+  });
+  $('filePath').addEventListener('click', function (e) {
+    var s = e.target.closest('span[data-crumb]'); if (!s) return;
+    loadFiles(s.dataset.crumb || '');
+  });
+  $('fileList').addEventListener('click', function (e) {
+    var item = e.target.closest('.file-item'); if (!item) return;
+    if (item.dataset.fdir) { loadFiles(item.dataset.fpath); return; }
+    downloadPcFile(item.dataset.fpath, item.querySelector('.fi-name').textContent);
+  });
+  $('filesUpBtn').onclick = function () { $('filesUpInput').click(); };
+  $('filesUpInput').addEventListener('change', function () {
+    if (this.files && this.files[0]) uploadPcFile(this.files[0]);
+    this.value = '';
+  });
+
   $('kbSearchBtn').onclick = async function () {
     var q = $('kbSearchInput').value.trim(); if (!q) return;
     $('kbSearchResult').innerHTML = '<p class="small muted">检索中…</p>';

@@ -16,7 +16,7 @@ BT="$SDK/build-tools/34.0.0"
 PLAT="$SDK/platforms/android-34/android.jar"
 KEYSTORE="keystore/debug.keystore"
 OUT="${1:-out/AgentPlatform-android.apk}"
-VC=3; VN=1.0.3
+VC=4; VN=1.1.0
 
 AAPT2="$BT/aapt2$OS_EXT"
 AAPT="$BT/aapt$OS_EXT"
